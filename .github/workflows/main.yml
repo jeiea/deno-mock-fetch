@@ -1,0 +1,42 @@
+name: Check or publish
+
+on:
+  push:
+    branches:
+      - main
+      - release
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write # The OIDC ID token is used for authentication with JSR.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+
+      - run: deno task ci
+      - run: deno publish
+        if: ${{ github.ref_name == 'release' && github.event_name == 'push' }}
+
+      - name: Create and push tag with version
+        if: ${{ github.ref_name == 'release' && github.event_name == 'push' }}
+        run: |
+          set -euo pipefail
+          VERSION=$(deno eval 'console.info(JSON.parse(Deno.readTextFileSync("deno.json")).version)')
+          TAG="v$VERSION"
+          echo "Version: $VERSION"
+
+          git config user.name "${{ github.event.pusher.name }}"
+          git config user.email "${{ github.event.pusher.email }}"
+          git fetch --unshallow --tags
+
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists. Skipping."
+          else
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
