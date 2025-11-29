@@ -1,11 +1,14 @@
 import { assertEquals } from "@std/assert/equals";
 import { assertRejects } from "@std/assert/rejects";
-import { route, type Routes } from "./router.ts";
+import { route, RouteNotFoundError, type Routes } from "./router.ts";
 
 Deno.test("route should throw if no route is matched", async () => {
   const routes: Routes = [];
 
-  await assertRejects(() => route(routes, new Request("https://example.com/123")));
+  await assertRejects(
+    () => route(routes, new Request("https://example.com/123")),
+    RouteNotFoundError,
+  );
 });
 
 Deno.test("route should return matched GET response", async () => {
@@ -22,18 +25,6 @@ Deno.test("route should return matched GET response", async () => {
   assertEquals(response.status, 200);
 });
 
-Deno.test("route should skip unmatched GET route", async () => {
-  const routes: Routes = [
-    {
-      method: "GET",
-      pattern: new URLPattern("*://*/:id/foo"),
-      handler: () => new Response("", { status: 200 }),
-    },
-  ];
-
-  await assertRejects(() => route(routes, new Request("https://example.com/123")));
-});
-
 Deno.test("route should return matched POST response", async () => {
   const routes: Routes = [
     {
@@ -48,7 +39,22 @@ Deno.test("route should return matched POST response", async () => {
   assertEquals(response.status, 201);
 });
 
-Deno.test("route should skip route with mismatched method", async () => {
+Deno.test("route should skip if pathname does not match", async () => {
+  const routes: Routes = [
+    {
+      method: "GET",
+      pattern: new URLPattern("*://*/:id/foo"),
+      handler: () => new Response("", { status: 200 }),
+    },
+  ];
+
+  await assertRejects(
+    () => route(routes, new Request("https://example.com/123")),
+    RouteNotFoundError,
+  );
+});
+
+Deno.test("route should skip if method does not match", async () => {
   const routes: Routes = [
     {
       method: "POST",
@@ -57,7 +63,10 @@ Deno.test("route should skip route with mismatched method", async () => {
     },
   ];
 
-  await assertRejects(() => route(routes, new Request("https://example.com/123", { method: "GET" })));
+  await assertRejects(
+    () => route(routes, new Request("https://example.com/123", { method: "GET" })),
+    RouteNotFoundError,
+  );
 });
 
 Deno.test("route should match wildcard method", async () => {
@@ -70,7 +79,10 @@ Deno.test("route should match wildcard method", async () => {
   ];
 
   const getResponse = await route(routes, new Request("https://example.com/123"));
-  const postResponse = await route(routes, new Request("https://example.com/123", { method: "POST" }));
+  const postResponse = await route(
+    routes,
+    new Request("https://example.com/123", { method: "POST" }),
+  );
 
   assertEquals(getResponse.status, 200);
   assertEquals(postResponse.status, 200);

@@ -22,5 +22,11 @@ export async function route(routes: Routes, request: Request): Promise<Response>
     }
   }
 
-  throw new Error("Route not found");
+  throw new RouteNotFoundError(request);
+}
+
+export class RouteNotFoundError extends Error {
+  constructor(request: Request) {
+    super(`Route not found for ${request.method} ${request.url}`);
+  }
 }
