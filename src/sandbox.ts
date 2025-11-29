@@ -42,14 +42,28 @@ export function sandbox(): FetchMock {
 }
 
 function toRouteHandler(route: RouteString, responseOrFetch: Response | SimpleFetch): RouteHandler {
-  const [method, path] = route.split(" ");
-  if (!method || !path) {
+  const [method, url] = route.split(" ");
+  if (!method || !url) {
     throw new Error(`Invalid route string: ${route}`);
   }
 
   return {
     method,
-    pattern: new URLPattern(path),
+    pattern: toURLPattern(url),
     handler: responseOrFetch instanceof Response ? () => responseOrFetch : responseOrFetch,
   };
+}
+
+function toURLPattern(url: string): URLPattern {
+  const uri = new URL(url, "zxyzx:/");
+
+  return new URLPattern({
+    pathname: uri.pathname,
+    ...(uri.protocol !== "zxyzx:" ? { protocol: uri.protocol } : {}),
+    ...(uri.username ? { username: uri.username } : {}),
+    ...(uri.password ? { password: uri.password } : {}),
+    ...(uri.hostname ? { hostname: uri.hostname } : {}),
+    ...(uri.port ? { port: uri.port } : {}),
+    ...(uri.search ? { search: uri.search } : {}),
+  });
 }

@@ -69,6 +69,21 @@ Deno.test("route should skip if method does not match", async () => {
   );
 });
 
+Deno.test("route should skip if host does not match", async () => {
+  const routes: Routes = [
+    {
+      method: "GET",
+      pattern: new URLPattern("*://target.com/:id"),
+      handler: () => new Response("", { status: 200 }),
+    },
+  ];
+
+  await assertRejects(
+    () => route(routes, new Request("https://example.com/123")),
+    RouteNotFoundError,
+  );
+});
+
 Deno.test("route should match wildcard method", async () => {
   const routes: Routes = [
     {
